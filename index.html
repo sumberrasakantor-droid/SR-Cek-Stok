@@ -38,6 +38,7 @@ th{font-size:12px;color:var(--mu)}
 td input.st{width:84px}
 .ord{font-weight:700;color:var(--pr);font-size:17px;white-space:nowrap}
 .warn{background:var(--wa);border-radius:10px;padding:10px}
+.chip{border:1px solid var(--bd);border-radius:8px;padding:6px 10px;display:inline-flex;gap:4px;align-items:center;background:var(--bg)}
 td.no{color:var(--mu);width:28px}
 .tag{font-size:11px;color:var(--mu);border:1px solid var(--bd);border-radius:6px;padding:0 5px;margin-left:4px}
 </style></head><body>
@@ -58,8 +59,9 @@ const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const dIdx=d=>(d.getDay()+6)%7;
 function wkNo(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)}
 function wkOk(txt,w){const t=(txt||"").toLowerCase().trim();if(!t||t==="setiap")return true;if(t==="ganjil")return w%2===1;if(t==="genap")return w%2===0;return t.split(/[ ,;]+/).map(Number).includes(w)}
-function supOk(s,d){if(s.day!==dIdx(d))return false;const w=wkNo(d),f=s.freq||"x";return f==="w"||(f==="o"&&w%2===1)||(f==="e"&&w%2===0)||(f==="m"&&d.getDate()<=7)||(f==="x"&&wkOk(s.weeks,w))}
+function supOk(s,d){if(!(s.days&&s.days.length?s.days:[s.day]).includes(dIdx(d)))return false;const w=wkNo(d),f=s.freq||"x";return f==="w"||(f==="o"&&w%2===1)||(f==="e"&&w%2===0)||(f==="m"&&d.getDate()<=7)||(f==="x"&&wkOk(s.weeks,w))}
 const supFor=d=>S.sup.filter(s=>supOk(s,d));
+const dayTxt=s=>{const d=s.days&&s.days.length?s.days:(s.day!=null?[s.day]:[]);return d.length?d.map(i=>DAYS[i]).join(" & "):"Tanpa hari tetap"};
 const supsAZ=()=>[...S.sup].sort((a,b)=>a.name.localeCompare(b.name,"id"));
 const chk=(d,sid)=>S.checks.find(c=>c.id===iso(d)+"_"+sid);
 const label=d=>DAYS[dIdx(d)]+", "+d.getDate()+"/"+(d.getMonth()+1)+" · Minggu ke-"+wkNo(d)+" "+d.getFullYear();
@@ -68,8 +70,8 @@ const num=v=>v===""||v==null||isNaN(v)?null:Number(v);
 function nav(){const t=[["home","Jadwal Cek"],["check","Cek Barang"]];if(S.admin)t.push(["bo","Back Office"]);if(S.role==="owner")t.push(["users","Pengguna"]);
 $("#nav").innerHTML=S.user?t.map(([k,l])=>`<button class="${S.view===k?"on":""}" onclick="go('${k}')">${l}</button>`).join(""):"";
 $("#who").innerHTML=S.user?esc(S.profile.name)+" · "+ROLE[S.role]+' · <a href="#" onclick="doLogout();return false">Keluar</a>':""}
-function go(v,sid){S.openSup=null;S.edit=null;S.editI=null;S.view=v;if(sid)S.sid=sid;render();scrollTo(0,0)}
-function render(){nav();const v=S.view;$("#app").innerHTML=!S.user?authView():v==="home"?home():v==="check"?check():v==="users"&&S.role==="owner"?usersView():v==="bo"&&S.admin?bo():"<p>Akses ditolak.</p>";if(v==="check")applyView()}
+function go(v,sid){S.addOpen=false;S.openSup=null;S.edit=null;S.editI=null;S.view=v;if(sid)S.sid=sid;render();scrollTo(0,0)}
+function render(){nav();const v=S.view;$("#app").innerHTML=!S.user?authView():v==="home"?home():v==="check"?check():v==="users"&&S.role==="owner"?usersView():v==="bo"&&S.admin?bo():"<p>Akses ditolak.</p>";if(v==="check")applyView();if(v==="bo")filtS()}
 function supRow(s,d){const c=chk(d,s.id);return `<div class="sup" onclick="S.date='${iso(d)}';go('check','${s.id}')"><b>${esc(s.name)}</b><span class="badge ${c?"ok":""}">${c?"✓ sudah dicek":"belum dicek"}</span></div>`}
 function dayBlock(d,title){const l=supFor(d);return `<div class="card"><h2>${title}</h2><div class="mu">${label(d)}</div>`+(l.length?l.map(s=>supRow(s,d)).join(""):`<p class="mu">Tidak ada supplier yang dicek.</p>`)+`</div>`}
 function home(){const t=new Date(),n=new Date(t);n.setDate(t.getDate()+1);const rs=S.sup.filter(s=>s.freq==="r");
@@ -82,7 +84,7 @@ return empty+dayBlock(t,"Cek hari ini")+dayBlock(n,"Cek besok")+
 function gres(){const q=(S.gq||"").toLowerCase().trim();if(!q)return'<div class="mu">Ketik nama barang untuk melihat barang itu ada di supplier mana saja.</div>';
 const r=S.items.filter(i=>i.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,"id")||0);
 if(!r.length)return'<div class="mu">Barang tidak ditemukan di supplier mana pun.</div>';
-return '<div class="mu">'+r.length+' hasil · ketuk untuk membuka supplier</div>'+r.slice(0,40).map(i=>{const s=S.sup.find(x=>x.id===i.sup);return `<div class="sup" onclick="pickG('${i.sup}','${i.id}')"><span><b>${esc(i.name)}</b><div class="mu">Supplier: ${esc(s?s.name:"-")}${s?" · "+DAYS[s.day]+" · "+FQ[s.freq||"x"]:""}</div></span><span class="badge">Buka</span></div>`}).join("")}
+return '<div class="mu">'+r.length+' hasil · ketuk untuk membuka supplier</div>'+r.slice(0,40).map(i=>{const s=S.sup.find(x=>x.id===i.sup);return `<div class="sup" onclick="pickG('${i.sup}','${i.id}')"><span><b>${esc(i.name)}</b><div class="mu">Supplier: ${esc(s?s.name:"-")}${s?" · "+dayTxt(s)+" · "+FQ[s.freq||"x"]:""}</div></span><span class="badge">Buka</span></div>`}).join("")}
 function gsq(v){S.gq=v;$("#gres").innerHTML=gres()}
 function pickG(sid,iid){S.sid=sid;const it=S.items.find(x=>x.id===iid);S.q=it?it.name:"";render();const t=$("#tb");if(t)t.scrollIntoView({block:"start"})}
 function check(){const d=pd(S.date);
@@ -125,20 +127,30 @@ try{await S.db.doc("checks/"+id).set({date:iso(d),sup:S.sid,by:S.me,byName:S.pro
 
 function bo(){
 const ed=S.sup.find(x=>x.id===S.edit)||{};if(!ed.id)S.edit=null;
-return `<div class="card"><h2>${S.edit?"Edit supplier":"Supplier &amp; jadwal salesman"}</h2>
-<div class="row"><input id="sn" placeholder="Nama supplier" value="${esc(ed.name||"")}"><select id="sd">${DAYS.map((d,i)=>`<option value="${i}" ${ed.day===i?"selected":""}>${d}</option>`).join("")}</select><select id="sf">${Object.entries(FQ).map(([k,v])=>`<option value="${k}" ${(ed.freq||(S.edit?"x":"w"))===k?"selected":""}>${v}</option>`).join("")}</select><input id="sw" placeholder="Minggu ke (untuk Minggu tertentu): 42,44" size="26" value="${esc(ed.weeks||"")}">${S.edit?`<button class="b" onclick="saveSup()">Simpan</button><button class="b g" onclick="cancelEdit()">Batal</button>`:`<button class="b" onclick="addSup()">Tambah</button>`}</div>
-${supsAZ().map(s=>`<div class="sup" style="cursor:default"><span><b>${esc(s.name)}</b><div class="mu">${DAYS[s.day]} · ${FQ[s.freq||"x"]}${(s.freq||"x")==="x"?" "+esc(s.weeks||""):""} · ${S.items.filter(i=>i.sup===s.id).length} barang</div></span><span class="row" style="gap:4px"><button class="b" onclick="openSup('${s.id}')">${S.openSup===s.id?"Tutup":"List Barang"}</button><button class="b g" onclick="editSup('${s.id}')">Edit</button><button class="x" onclick="del('suppliers','${s.id}')">✕</button></span></div>${S.openSup===s.id?panel(s):""}`).join("")}</div>
+const dys=ed.days||(ed.day!=null?[ed.day]:[]);
+const form=(S.addOpen||S.edit)?`<div class="card" style="border-color:var(--pr)"><b>${S.edit?"Edit supplier":"Tambah supplier"}</b><div class="row" style="margin:8px 0"><input id="sn" placeholder="Nama supplier" style="flex:1;min-width:160px" value="${esc(ed.name||"")}"></div><div class="mu">Hari kunjungan salesman (boleh lebih dari 1 hari, misalnya Senin &amp; Sabtu):</div><div class="row" id="sdy" style="margin:6px 0">${DAYS.map((d,i)=>`<label class="chip"><input type="checkbox" value="${i}" ${dys.includes(i)?"checked":""}> ${d.slice(0,3)}</label>`).join("")}</div><div class="row"><select id="sf">${Object.entries(FQ).map(([k,v])=>`<option value="${k}" ${(ed.freq||(S.edit?"x":"w"))===k?"selected":""}>${v}</option>`).join("")}</select><input id="sw" placeholder="Minggu ke (untuk Minggu tertentu): 42,44" size="26" value="${esc(ed.weeks||"")}">${S.edit?`<button class="b" onclick="saveSup()">Simpan</button><button class="b g" onclick="cancelEdit()">Batal</button>`:`<button class="b" onclick="addSup()">Simpan</button><button class="b g" onclick="showAdd()">Batal</button>`}</div></div>`:"";
+return `<div class="card"><h2>Daftar nama supplier, waktu kunjungan dan jenis item</h2>
+<div class="row" style="margin-bottom:10px"><button class="b" onclick="showAdd()">${S.addOpen?"Tutup":"+ Tambah"}</button><input type="search" id="ss" placeholder="🔍 Cari supplier…" value="${esc(S.ssq||"")}" oninput="S.ssq=this.value;filtS()" style="flex:1;min-width:140px"></div>
+${form}<div id="slist">${supsAZ().map(s=>`<div class="sw" data-n="${esc(s.name.toLowerCase())}"><div class="sup" style="cursor:default"><span><b>${esc(s.name)}</b><div class="mu">${dayTxt(s)} · ${FQ[s.freq||"x"]}${(s.freq||"x")==="x"?" "+esc(s.weeks||""):""} · ${S.items.filter(i=>i.sup===s.id).length} barang</div></span><span class="row" style="gap:4px"><button class="b" onclick="openSup('${s.id}')">${S.openSup===s.id?"Tutup":"List Barang"}</button><button class="b g" onclick="editSup('${s.id}')">Edit</button><button class="x" onclick="del('suppliers','${s.id}')">✕</button></span></div>${S.openSup===s.id?panel(s):""}</div>`).join("")||'<div class="mu">Belum ada supplier.</div>'}</div></div>
 <div class="card"><h2>Hasil cek &amp; order</h2>
 ${[...S.checks].sort((a,b)=>{const n=c=>(S.sup.find(x=>x.id===c.sup)||{name:""}).name;return b.date.localeCompare(a.date)||n(a).localeCompare(n(b),"id")}).slice(0,40).map(c=>{const s=S.sup.find(x=>x.id===c.sup);return `<h3>${esc(s?s.name:"(supplier dihapus)")} · ${label(pd(c.date))}</h3><div class="mu">Checker: ${esc(c.byName||"-")} · BS/Expired: ${c.bs?"✓ dicek":"belum"}</div><div class="sc"><table><tr><th>Barang</th><th>Sisa</th><th>Order</th></tr>${Object.entries(c.stocks||{}).sort((a,b)=>{const m=k=>(S.items.find(x=>x.id===k)||{name:""}).name;return m(a[0]).localeCompare(m(b[0]),"id")}).map(([k,v])=>{const i=S.items.find(x=>x.id===k);return i?`<tr><td>${esc(i.name)}</td><td>${v} ${esc(i.unit)}</td><td class="ord">${Math.max(0,i.target-v)} ${esc(i.unit)}</td></tr>`:""}).join("")}</table></div>${c.note?`<div class="mu">Catatan: ${esc(c.note)}</div>`:""}`}).join("")||`<p class="mu">Belum ada hasil cek.</p>`}</div>`}
-function editSup(id){S.edit=id;render();scrollTo(0,0)}
+function editSup(id){S.edit=id;S.addOpen=false;render();scrollTo(0,0)}
 function cancelEdit(){S.edit=null;render()}
-async function saveSup(){const n=$("#sn").value.trim();if(!n)return alert("Nama supplier wajib diisi.");
-try{await F.updateDoc(F.doc(fs,"suppliers/"+S.edit),{name:n,day:+$("#sd").value,freq:$("#sf").value,weeks:$("#sw").value.trim()});S.edit=null;render()}catch(e){alert(errTxt(e))}}
-async function addSup(){const n=$("#sn").value.trim();if(!n)return;await F.addDoc(F.collection(fs,"suppliers"),{name:n,day:+$("#sd").value,freq:$("#sf").value,weeks:$("#sw").value.trim()});$("#sn").value=""}
+function showAdd(){S.addOpen=!S.addOpen;S.edit=null;render();if(S.addOpen){const e=$("#sn");if(e)e.focus()}}
+function filtS(){const q=(($("#ss")||{}).value||"").toLowerCase().trim();document.querySelectorAll("#slist .sw").forEach(r=>r.style.display=!q||r.dataset.n.includes(q)?"":"none")}
+function supData(){const n=$("#sn").value.trim(),days=[...document.querySelectorAll("#sdy input:checked")].map(e=>+e.value),f=$("#sf").value;
+if(!n){alert("Nama supplier wajib diisi.");return null}if(!days.length&&f!=="r"){alert("Pilih minimal 1 hari kunjungan.");return null}
+return{name:n,days,day:days.length?days[0]:null,freq:f,weeks:$("#sw").value.trim()}}
+async function saveSup(){const d=supData();if(!d)return;try{await F.updateDoc(F.doc(fs,"suppliers/"+S.edit),d);S.edit=null;render()}catch(e){alert(errTxt(e))}}
+async function addSup(){const d=supData();if(!d)return;try{const r=await F.addDoc(F.collection(fs,"suppliers"),d);S.addOpen=false;S.openSup=r.id;render()}catch(e){alert(errTxt(e))}}
 function grp(s){const l=S.items.filter(i=>i.sup===s.id).sort((a,b)=>a.name.localeCompare(b.name,"id"));
 return `<h3>${esc(s.name)} · ${l.length} barang</h3>`+(l.length?l.map((i,k)=>`<div class="row it" data-n="${esc(i.name.toLowerCase())}" style="justify-content:space-between;border-bottom:1px solid var(--bd);padding:5px 0"><span>${k+1}. ${esc(i.name)} <span class="mu">target ${i.target} ${esc(i.unit)}</span></span><span class="row" style="gap:4px"><button class="b g" onclick="editItem('${i.id}')">Edit</button><button class="x" onclick="del('items','${i.id}')">✕</button></span></div>`).join(""):'<div class="mu">Belum ada barang.</div>')}
+function satList(extra){const seen=new Set(),out=[];["dus","bal","pak","ikat",...S.items.map(i=>i.unit),extra].forEach(u=>{u=String(u||"").trim();const k=u.toLowerCase();if(u&&!seen.has(k)){seen.add(k);out.push(u)}});return out}
+function satSel(val){const l=satList(val),cur=String(val||"dus").toLowerCase();return `<select id="nu" onchange="satNew(this)">${l.map(u=>`<option value="${esc(u)}" ${u.toLowerCase()===cur?"selected":""}>${esc(u)}</option>`).join("")}<option value="__new">+ Satuan lain…</option></select>`}
+function satNew(el){if(el.value!=="__new")return;const v=(prompt("Nama satuan baru:")||"").trim().toLowerCase();if(!v){el.value="dus";return}
+if(![...el.options].some(o=>o.value.toLowerCase()===v))el.add(new Option(v,v),el.options[el.options.length-1]);el.value=[...el.options].find(o=>o.value.toLowerCase()===v).value}
 function panel(s){const ei=S.items.find(x=>x.id===S.editI&&x.sup===s.id)||{};
-return `<div style="margin:6px 0 12px;padding:10px;border:1px solid var(--pr);border-radius:10px"><b>${ei.id?"Edit barang":"Tambah barang"} · ${esc(s.name)}</b><div class="row" style="margin-top:8px"><input id="ni" placeholder="Nama barang" autocomplete="off" style="flex:1;min-width:140px" value="${esc(ei.name||"")}" oninput="filtN()"><input id="nu" placeholder="Satuan" size="7" value="${esc(ei.unit||"")}"><input id="nt" type="number" placeholder="Target" style="width:90px" value="${ei.target??""}">${ei.id?`<button class="b" onclick="saveItemP()">Simpan</button><button class="b g" onclick="cancelEditI()">Batal</button>`:`<button class="b" onclick="addItemTo('${s.id}')">Tambah</button>`}</div><div class="mu" id="nh"></div><div id="pl">${grp(s)}</div></div>`}
+return `<div style="margin:6px 0 12px;padding:10px;border:1px solid var(--pr);border-radius:10px"><b>${ei.id?"Edit barang":"Tambah barang"} · ${esc(s.name)}</b><div class="row" style="margin-top:8px"><input id="ni" placeholder="Nama barang" autocomplete="off" style="flex:1;min-width:140px" value="${esc(ei.name||"")}" oninput="filtN()">${satSel(ei.unit)}<input id="nt" type="number" placeholder="Target" style="width:90px" value="${ei.target??""}">${ei.id?`<button class="b" onclick="saveItemP()">Simpan</button><button class="b g" onclick="cancelEditI()">Batal</button>`:`<button class="b" onclick="addItemTo('${s.id}')">Tambah</button>`}</div><div class="mu" id="nh"></div><div id="pl">${grp(s)}</div></div>`}
 function refPl(){const s=S.sup.find(x=>x.id===S.openSup);if(s&&$("#pl")){$("#pl").innerHTML=grp(s);filtN()}}
 function filtN(){const q=(($("#ni")||{}).value||"").toLowerCase().trim();let n=0;document.querySelectorAll("#pl .it").forEach(r=>{const ok=!q||r.dataset.n.includes(q);r.style.display=ok?"":"none";if(ok)n++});
 const h=$("#nh");if(h)h.textContent=!q?"":n?"Barang mirip yang sudah ada: "+n+" (cek supaya tidak dobel)":"Belum ada barang dengan nama ini"}
@@ -181,7 +193,7 @@ async function delU(id){if(confirm("Hapus pengguna ini dari aplikasi?"))await S.
 
 function sub(col,key){S.unsubs.push(S.db.collection(col).onSnapshot(q=>{S[key]=q.docs.map(d=>({id:d.id,...d.data()}));
 const a=document.activeElement,ed=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName);
-const skip=((S.edit||S.editI)&&S.view==="bo")||ed&&((S.view==="check"&&a.tagName!=="SELECT")||(S.view==="bo"&&a.id)||S.view==="users");if(skip){if(S.view==="bo")refPl();return}render()},e=>{console.error(col,e)}))}
+const skip=((S.edit||S.editI||S.addOpen)&&S.view==="bo")||ed&&((S.view==="check"&&a.tagName!=="SELECT")||(S.view==="bo"&&a.id)||S.view==="users");if(skip){if(S.view==="bo")refPl();return}render()},e=>{console.error(col,e)}))}
 addEventListener("unhandledrejection",e=>{$("#app").innerHTML='<div class="card warn"><b>Gagal memuat.</b> '+esc((e.reason&&e.reason.message)||e.reason)+'<br>Pastikan HP online, lalu buka lewat alamat GitHub Pages di Chrome.</div>'});
 (async()=>{S.date=iso(new Date());CFG=FIREBASE_CONFIG;
 if(!/^https?:$/.test(location.protocol)){$("#app").innerHTML='<div class="card warn"><b>File tidak bisa dibuka langsung dari HP.</b> Buka lewat alamat GitHub Pages di Chrome, misalnya https://sumberrasakantor-droid.github.io/SR-Cek-Stok/</div>';return}
