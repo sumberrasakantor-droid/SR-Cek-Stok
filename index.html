@@ -95,13 +95,30 @@ return gcard+`<div class="card"><h2>Cek barang</h2>${picker}${c.by?`<div class="
 ${all.length?`<div class="row" style="margin:10px 0"><input type="search" id="q" placeholder="🔍 Cari produk…" value="${esc(S.q||"")}" oninput="S.q=this.value;applyView()" style="flex:1;min-width:140px"><button class="b" id="sa" onclick="srt('a')">A–Z</button><button class="b g" id="sz" onclick="srt('z')">Z–A</button></div><div class="mu" id="cnt"></div><div class="sc"><table id="tb"><tr><th>No</th><th>Barang</th><th>Stok awal (isi)</th><th>Harus diorder</th></tr>${all.map(row).join("")}</table></div>`:`<p class="mu">Belum ada daftar barang untuk supplier ini.</p>`}
 <h3>Catatan untuk supplier</h3><textarea id="note" placeholder="Pesan / catatan untuk salesman…">${esc(c.note||"")}</textarea>
 <div class="warn" style="margin-top:12px"><label><input type="checkbox" id="bs" ${c.bs?"checked":""}> <b>Reminder:</b> sudah cek barang BS / Expired untuk supplier ini</label></div>
-<p><button class="b" onclick="save()">Simpan hasil cek</button> <span class="mu" id="msg"></span></p></div>`}
+<p><button class="b" onclick="save()">Simpan hasil cek</button> <span class="mu" id="msg"></span></p>
+<div class="row"><button class="b g" onclick="shareWA('o')">📲 WA: daftar order</button><button class="b g" onclick="shareWA('a')">📲 WA: semua hasil</button></div></div>`}
 function srt(d){S.srt=d;applyView()}
 function applyView(){const tb=$("#tb");if(!tb)return;const rows=[...tb.querySelectorAll("tr[data-n]")];if(!rows.length)return;const body=rows[0].parentNode,q=(S.q||"").toLowerCase().trim(),z=S.srt==="z";
 rows.sort((a,b)=>a.dataset.n.localeCompare(b.dataset.n,"id")*(z?-1:1));let n=0;
 rows.forEach(r=>{body.appendChild(r);const ok=!q||r.dataset.n.includes(q);r.style.display=ok?"":"none";if(ok)r.firstChild.textContent=++n});
 $("#sa").className="b"+(z?" g":"");$("#sz").className="b"+(z?"":" g");
 $("#cnt").textContent=(q?n+" dari ":"")+rows.length+" barang"+(q&&!n?" · tidak ditemukan":"")}
+function waNum(v){let d=String(v||"").replace(/\D/g,"");if(!d)return"";if(d.startsWith("0"))d="62"+d.slice(1);else if(d.startsWith("8"))d="62"+d;return d}
+function shareWA(mode){const s=S.sup.find(x=>x.id===S.sid);if(!s)return;const d=pd(S.date);
+const rows=S.items.filter(i=>i.sup===s.id).sort((a,b)=>a.name.localeCompare(b.name,"id"));
+const st={};document.querySelectorAll("input.st").forEach(e=>{const n=num(e.value===""?null:e.value);if(n!=null)st[e.dataset.id]=n});
+if(!Object.keys(st).length)return alert("Isi sisa stok dulu sebelum mengirim.");
+const ord=i=>Math.max(0,i.target-st[i.id]);
+const L=["*Hasil Cek Stok · "+s.name+"*",label(d),"Checker: "+S.profile.name,""];
+if(mode==="o"){const r=rows.filter(i=>st[i.id]!=null&&ord(i)>0);L.push("*Barang yang perlu diorder:*");
+if(!r.length)L.push("Tidak ada barang yang perlu diorder.");
+r.forEach((i,k)=>L.push((k+1)+". "+i.name+" – order "+ord(i)+" "+i.unit+" (sisa "+st[i.id]+")"))}
+else{L.push("*Hasil cek:*");const r=rows.filter(i=>st[i.id]!=null);
+r.forEach((i,k)=>L.push((k+1)+". "+i.name+" – sisa "+st[i.id]+" "+i.unit+(ord(i)>0?" → order "+ord(i):" (cukup)")));
+const nb=rows.length-r.length;if(nb)L.push("",nb+" barang belum dicek");
+L.push("","BS/Expired: "+($("#bs").checked?"sudah dicek":"belum dicek"))}
+const note=$("#note").value.trim();if(note)L.push("","Catatan: "+note);
+window.open("https://wa.me/"+waNum(s.wa)+"?text="+encodeURIComponent(L.join("\n")),"_blank");save()}
 function ordTxt(v,i){const n=num(v);return n==null?"–":Math.max(0,i.target-n)+" "+esc(i.unit)}
 function upd(el){const i=S.items.find(x=>x.id===el.dataset.id);$("#o_"+i.id).textContent=ordTxt(el.value===""?null:el.value,i)}
 async function save(){const stocks={};document.querySelectorAll("input.st").forEach(e=>{const n=num(e.value===""?null:e.value);if(n!=null)stocks[e.dataset.id]=n});
@@ -113,7 +130,7 @@ const ed=S.sup.find(x=>x.id===S.edit)||{};if(!ed.id)S.edit=null;
 const ei=S.items.find(x=>x.id===S.editI)||{};if(!ei.id)S.editI=null;
 const so=S.sup.map(s=>`<option value="${s.id}" ${s.id===ei.sup?"selected":""}>${esc(s.name)}</option>`).join("");
 return `<div class="card"><h2>${S.edit?"Edit supplier":"Supplier &amp; jadwal salesman"}</h2>
-<div class="row"><input id="sn" placeholder="Nama supplier" value="${esc(ed.name||"")}"><select id="sd">${DAYS.map((d,i)=>`<option value="${i}" ${ed.day===i?"selected":""}>${d}</option>`).join("")}</select><select id="sf">${Object.entries(FQ).map(([k,v])=>`<option value="${k}" ${(ed.freq||(S.edit?"x":"w"))===k?"selected":""}>${v}</option>`).join("")}</select><input id="sw" placeholder="Minggu ke (untuk Minggu tertentu): 42,44" size="26" value="${esc(ed.weeks||"")}">${S.edit?`<button class="b" onclick="saveSup()">Simpan</button><button class="b g" onclick="cancelEdit()">Batal</button>`:`<button class="b" onclick="addSup()">Tambah</button>`}</div>
+<div class="row"><input id="sn" placeholder="Nama supplier" value="${esc(ed.name||"")}"><select id="sd">${DAYS.map((d,i)=>`<option value="${i}" ${ed.day===i?"selected":""}>${d}</option>`).join("")}</select><select id="sf">${Object.entries(FQ).map(([k,v])=>`<option value="${k}" ${(ed.freq||(S.edit?"x":"w"))===k?"selected":""}>${v}</option>`).join("")}</select><input id="sw" placeholder="Minggu ke (untuk Minggu tertentu): 42,44" size="26" value="${esc(ed.weeks||"")}"><input id="sp" type="tel" inputmode="tel" placeholder="No. WA salesman (opsional)" size="22" value="${esc(ed.wa||"")}">${S.edit?`<button class="b" onclick="saveSup()">Simpan</button><button class="b g" onclick="cancelEdit()">Batal</button>`:`<button class="b" onclick="addSup()">Tambah</button>`}</div>
 ${S.sup.map(s=>`<div class="sup" style="cursor:default"><span><b>${esc(s.name)}</b><div class="mu">${DAYS[s.day]} · ${FQ[s.freq||"x"]}${(s.freq||"x")==="x"?" "+esc(s.weeks||""):""} · ${S.items.filter(i=>i.sup===s.id).length} barang</div></span><span class="row" style="gap:4px"><button class="b" onclick="openSup('${s.id}')">${S.openSup===s.id?"Tutup":"+ Barang"}</button><button class="b g" onclick="editSup('${s.id}')">Edit</button><button class="x" onclick="del('suppliers','${s.id}')">✕</button></span></div>${S.openSup===s.id?panel(s):""}`).join("")}</div>
 <div class="card"><h2>${S.editI?"Edit barang":"Daftar barang per supplier"}</h2>
 <div class="row"><input id="isn" list="sdl" placeholder="Ketik / pilih supplier" autocomplete="off" value="${esc((curSup()||{}).name||"")}" oninput="onSupIn(this.value)"><datalist id="sdl">${S.sup.map(s=>`<option value="${esc(s.name)}">`).join("")}</datalist><input id="in" placeholder="Nama barang" autocomplete="off" value="${esc(ei.name||"")}" oninput="filtI()"><input id="iu" placeholder="Satuan" size="7" value="${esc(ei.unit||"")}"><input id="it" type="number" placeholder="Target stok" style="width:110px" value="${ei.target??""}">${S.editI?`<button class="b" onclick="saveItem()">Simpan</button><button class="b g" onclick="cancelEditI()">Batal</button>`:`<button class="b" onclick="addItem()">Tambah</button>`}</div>
@@ -126,8 +143,8 @@ ${[...S.checks].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,40).map(c=>{co
 function editSup(id){S.edit=id;render();scrollTo(0,0)}
 function cancelEdit(){S.edit=null;render()}
 async function saveSup(){const n=$("#sn").value.trim();if(!n)return alert("Nama supplier wajib diisi.");
-try{await F.updateDoc(F.doc(fs,"suppliers/"+S.edit),{name:n,day:+$("#sd").value,freq:$("#sf").value,weeks:$("#sw").value.trim()});S.edit=null;render()}catch(e){alert(errTxt(e))}}
-async function addSup(){const n=$("#sn").value.trim();if(!n)return;await F.addDoc(F.collection(fs,"suppliers"),{name:n,day:+$("#sd").value,freq:$("#sf").value,weeks:$("#sw").value.trim()});$("#sn").value=""}
+try{await F.updateDoc(F.doc(fs,"suppliers/"+S.edit),{name:n,day:+$("#sd").value,freq:$("#sf").value,weeks:$("#sw").value.trim(),wa:$("#sp").value.trim()});S.edit=null;render()}catch(e){alert(errTxt(e))}}
+async function addSup(){const n=$("#sn").value.trim();if(!n)return;await F.addDoc(F.collection(fs,"suppliers"),{name:n,day:+$("#sd").value,freq:$("#sf").value,weeks:$("#sw").value.trim(),wa:$("#sp").value.trim()});$("#sn").value=""}
 const supByName=n=>S.sup.find(x=>x.name.toLowerCase()===String(n).trim().toLowerCase());
 const curSup=()=>S.sup.find(x=>x.id===S.itemSup)||S.sup[0];
 function grp(s){const l=S.items.filter(i=>i.sup===s.id).sort((a,b)=>a.name.localeCompare(b.name,"id"));
