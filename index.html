@@ -15,8 +15,8 @@ body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-app
 header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--card);border-bottom:1px solid var(--bd);z-index:5}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:10}
 .brand{padding:10px 14px 0;font-weight:700;display:flex;justify-content:space-between;gap:8px}#who{font-weight:400;font-size:13px;color:var(--mu)}#who a{color:var(--pr)}
-nav{display:flex;gap:4px;padding:6px 10px}
-nav button{flex:1;padding:9px 4px;border:0;border-radius:8px;background:none;color:var(--mu);font:inherit;font-weight:600}
+nav{display:flex;gap:4px;padding:6px 10px;overflow-x:auto}
+nav button{flex:1 0 auto;white-space:nowrap;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--mu);font:inherit;font-weight:600}
 nav button.on{background:var(--pr);color:var(--pt)}
 main{max-width:860px;margin:0 auto;padding:12px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
@@ -51,7 +51,7 @@ const DAYS=["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu"];
 const FQ={w:"Mingguan",o:"2 minggu sekali (ganjil)",e:"2 minggu sekali (genap)",m:"Bulanan (minggu ke-1)",x:"Minggu tertentu",r:"Random"};
 const ROLE={owner:"Owner",admin:"Admin",checker:"Checker"};
 let A,AU,F,fs,auth,CFG;
-const S={unsubs:[],users:[],user:null,profile:null,role:null,pick:null,sup:[],items:[],checks:[],view:"home",date:null,sid:null,admin:false,me:null,names:{},db:null};
+const S={ov:{},wa:null,hd:"",hq:"",unsubs:[],users:[],user:null,profile:null,role:null,pick:null,sup:[],items:[],checks:[],view:"home",date:null,sid:null,admin:false,me:null,names:{},db:null};
 const $=s=>document.querySelector(s);
 const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -67,11 +67,11 @@ const chk=(d,sid)=>S.checks.find(c=>c.id===iso(d)+"_"+sid);
 const label=d=>DAYS[dIdx(d)]+", "+d.getDate()+"/"+(d.getMonth()+1)+" · Minggu ke-"+wkNo(d)+" "+d.getFullYear();
 const num=v=>v===""||v==null||isNaN(v)?null:Number(v);
 
-function nav(){const t=[["home","Jadwal Cek"],["check","Cek Barang"]];if(S.admin)t.push(["bo","Back Office"]);if(S.role==="owner")t.push(["users","Pengguna"]);
+function nav(){const t=[["home","Jadwal Cek"],["check","Cek Barang"]];if(S.admin)t.push(["hasil","Hasil Cek"],["bo","Back Office"]);if(S.role==="owner")t.push(["users","Pengguna"]);
 $("#nav").innerHTML=S.user?t.map(([k,l])=>`<button class="${S.view===k?"on":""}" onclick="go('${k}')">${l}</button>`).join(""):"";
 $("#who").innerHTML=S.user?esc(S.profile.name)+" · "+ROLE[S.role]+' · <a href="#" onclick="doLogout();return false">Keluar</a>':""}
 function go(v,sid){S.addOpen=false;S.openSup=null;S.edit=null;S.editI=null;S.view=v;if(sid)S.sid=sid;render();scrollTo(0,0)}
-function render(){nav();const v=S.view;$("#app").innerHTML=!S.user?authView():v==="home"?home():v==="check"?check():v==="users"&&S.role==="owner"?usersView():v==="bo"&&S.admin?bo():"<p>Akses ditolak.</p>";if(v==="check")applyView();if(v==="bo")filtS()}
+function render(){nav();const v=S.view;$("#app").innerHTML=!S.user?authView():v==="home"?home():v==="check"?check():v==="users"&&S.role==="owner"?usersView():v==="hasil"&&S.admin?hasil():v==="bo"&&S.admin?bo():"<p>Akses ditolak.</p>";if(v==="check")applyView();if(v==="bo")filtS();if(v==="hasil")filtH()}
 function supRow(s,d){const c=chk(d,s.id);return `<div class="sup" onclick="S.date='${iso(d)}';go('check','${s.id}')"><b>${esc(s.name)}</b><span class="badge ${c?"ok":""}">${c?"✓ sudah dicek":"belum dicek"}</span></div>`}
 function dayBlock(d,title){const l=supFor(d);return `<div class="card"><h2>${title}</h2><div class="mu">${label(d)}</div>`+(l.length?l.map(s=>supRow(s,d)).join(""):`<p class="mu">Tidak ada supplier yang dicek.</p>`)+`</div>`}
 function home(){const t=new Date(),n=new Date(t);n.setDate(t.getDate()+1);const rs=S.sup.filter(s=>s.freq==="r");
@@ -123,7 +123,7 @@ function ordTxt(v,i){const n=num(v);return n==null?"–":Math.max(0,i.target-n)+
 function upd(el){const i=S.items.find(x=>x.id===el.dataset.id);$("#o_"+i.id).textContent=ordTxt(el.value===""?null:el.value,i)}
 async function save(){const stocks={};document.querySelectorAll("input.st").forEach(e=>{const n=num(e.value===""?null:e.value);if(n!=null)stocks[e.dataset.id]=n});
 const d=pd(S.date),id=iso(d)+"_"+S.sid;
-try{await S.db.doc("checks/"+id).set({date:iso(d),sup:S.sid,by:S.me,byName:S.profile.name,stocks,note:$("#note").value,bs:$("#bs").checked,at:Date.now()});$("#msg").textContent="Tersimpan ✓"}catch(e){$("#msg").textContent="Gagal menyimpan: "+(e.message||e.code)}}
+try{await S.db.doc("checks/"+id).set({date:iso(d),sup:S.sid,by:S.me,byName:S.profile.name,orders:(chk(d,S.sid)||{}).orders||{},stocks,note:$("#note").value,bs:$("#bs").checked,at:Date.now()});$("#msg").textContent="Tersimpan ✓"}catch(e){$("#msg").textContent="Gagal menyimpan: "+(e.message||e.code)}}
 
 function bo(){
 const ed=S.sup.find(x=>x.id===S.edit)||{};if(!ed.id)S.edit=null;
@@ -132,8 +132,30 @@ const form=(S.addOpen||S.edit)?`<div class="card" style="border-color:var(--pr)"
 return `<div class="card"><h2>Daftar nama supplier, waktu kunjungan dan jenis item</h2>
 <div class="row" style="margin-bottom:10px"><button class="b" onclick="showAdd()">${S.addOpen?"Tutup":"+ Tambah"}</button><input type="search" id="ss" placeholder="🔍 Cari supplier…" value="${esc(S.ssq||"")}" oninput="S.ssq=this.value;filtS()" style="flex:1;min-width:140px"></div>
 ${form}<div id="slist">${supsAZ().map(s=>`<div class="sw" data-n="${esc(s.name.toLowerCase())}"><div class="sup" style="cursor:default"><span><b>${esc(s.name)}</b><div class="mu">${dayTxt(s)} · ${FQ[s.freq||"x"]}${(s.freq||"x")==="x"?" "+esc(s.weeks||""):""} · ${S.items.filter(i=>i.sup===s.id).length} barang</div></span><span class="row" style="gap:4px"><button class="b" onclick="openSup('${s.id}')">${S.openSup===s.id?"Tutup":"List Barang"}</button><button class="b g" onclick="editSup('${s.id}')">Edit</button><button class="x" onclick="del('suppliers','${s.id}')">✕</button></span></div>${S.openSup===s.id?panel(s):""}</div>`).join("")||'<div class="mu">Belum ada supplier.</div>'}</div></div>
-<div class="card"><h2>Hasil cek &amp; order</h2>
-${[...S.checks].sort((a,b)=>{const n=c=>(S.sup.find(x=>x.id===c.sup)||{name:""}).name;return b.date.localeCompare(a.date)||n(a).localeCompare(n(b),"id")}).slice(0,40).map(c=>{const s=S.sup.find(x=>x.id===c.sup);return `<h3>${esc(s?s.name:"(supplier dihapus)")} · ${label(pd(c.date))}</h3><div class="mu">Checker: ${esc(c.byName||"-")} · BS/Expired: ${c.bs?"✓ dicek":"belum"}</div><div class="sc"><table><tr><th>Barang</th><th>Sisa</th><th>Order</th></tr>${Object.entries(c.stocks||{}).sort((a,b)=>{const m=k=>(S.items.find(x=>x.id===k)||{name:""}).name;return m(a[0]).localeCompare(m(b[0]),"id")}).map(([k,v])=>{const i=S.items.find(x=>x.id===k);return i?`<tr><td>${esc(i.name)}</td><td>${v} ${esc(i.unit)}</td><td class="ord">${Math.max(0,i.target-v)} ${esc(i.unit)}</td></tr>`:""}).join("")}</table></div>${c.note?`<div class="mu">Catatan: ${esc(c.note)}</div>`:""}`}).join("")||`<p class="mu">Belum ada hasil cek.</p>`}</div>`}
+`}
+
+const ordVal=(c,i,sug)=>{const k=c.id+"_"+i.id;return S.ov[k]!==undefined?S.ov[k]:(c.orders&&c.orders[i.id]!==undefined?c.orders[i.id]:(sug>0?sug:""))};
+function hasil(){const tg=S.hd||"";
+const list=[...S.checks].filter(c=>!tg||c.date===tg).sort((a,b)=>{const n=c=>(S.sup.find(x=>x.id===c.sup)||{name:""}).name;return b.date.localeCompare(a.date)||n(a).localeCompare(n(b),"id")}).slice(0,40);
+const cards=list.map(c=>{const s=S.sup.find(x=>x.id===c.sup),nm=s?s.name:"(supplier dihapus)";
+const rows=Object.entries(c.stocks||{}).map(([id,v])=>({i:S.items.find(x=>x.id===id),v})).filter(r=>r.i).sort((a,b)=>a.i.name.localeCompare(b.i.name,"id"));
+const tr=rows.map(({i,v})=>{const sug=Math.max(0,i.target-v);return `<tr><td>${v} <span class="mu">${esc(i.unit)}</span></td><td>${esc(i.name)}</td><td><span class="ord">${sug}</span> <span class="mu">${esc(i.unit)}</span><div class="mu">target ${i.target}</div></td><td><input class="od" type="number" inputmode="decimal" min="0" style="width:78px" data-c="${c.id}" data-k="${i.id}" value="${ordVal(c,i,sug)}" onchange="setOrd(this)"></td></tr>`}).join("");
+const wa=S.wa&&S.wa.cid===c.id?`<div style="margin-top:10px"><textarea id="wt" style="min-height:130px" oninput="S.wa.text=this.value">${esc(S.wa.text)}</textarea><div class="row"><button class="b" onclick="sendWA()">Kirim ke WhatsApp</button><button class="b g" onclick="copyWA()">Salin</button></div></div>`:"";
+return `<div class="card hc" data-n="${esc(nm.toLowerCase())}"><h3 style="margin-top:0">${esc(nm)} · ${label(pd(c.date))}</h3><div class="mu">Checker: ${esc(c.byName||"-")} · BS/Expired: ${c.bs?"✓ dicek":"belum"}</div>
+${rows.length?`<div class="sc"><table><tr><th>Sisa stok</th><th>Nama barang</th><th>Target disarankan</th><th>Orderan</th></tr>${tr}</table></div>`:'<p class="mu">Tidak ada barang yang dicek.</p>'}
+${c.note?`<div class="mu">Catatan: ${esc(c.note)}</div>`:""}
+<div class="row" style="margin-top:8px"><button class="b g" onclick="fillSug('${c.id}')">Samakan dengan saran</button><button class="b" onclick="genWA('${c.id}')">📲 Buat pesan WhatsApp</button></div>${wa}</div>`}).join("");
+return `<div class="card"><h2>Hasil cek barang</h2><div class="row"><input type="date" value="${esc(tg)}" onchange="S.hd=this.value;render()"><input type="search" id="hs" placeholder="🔍 Cari supplier…" value="${esc(S.hq||"")}" oninput="S.hq=this.value;filtH()" style="flex:1;min-width:140px">${tg?`<button class="b g" onclick="S.hd='';render()">Semua tanggal</button>`:""}</div><div class="mu" style="margin-top:6px">Isi kolom Orderan sesuai jumlah yang mau dipesan (bisa sama dengan saran atau dinaik-turunkan). Tersimpan otomatis.</div></div>`+(cards||'<div class="card mu">Belum ada hasil cek.</div>')}
+function filtH(){const q=(S.hq||"").toLowerCase().trim();document.querySelectorAll(".hc").forEach(r=>r.style.display=!q||r.dataset.n.includes(q)?"":"none")}
+function setOrd(el){const n=Math.max(0,num(el.value===""?null:el.value)||0),c=el.dataset.c,k=el.dataset.k;S.ov[c+"_"+k]=n;F.updateDoc(F.doc(fs,"checks/"+c),{["orders."+k]:n}).catch(e=>alert(errTxt(e)))}
+async function fillSug(cid){const c=S.checks.find(x=>x.id===cid);if(!c)return;const o={};Object.entries(c.stocks||{}).forEach(([id,v])=>{const i=S.items.find(x=>x.id===id);if(i){const n=Math.max(0,i.target-v);o[id]=n;S.ov[cid+"_"+id]=n}});
+try{await F.updateDoc(F.doc(fs,"checks/"+cid),{orders:o});render()}catch(e){alert(errTxt(e))}}
+function genWA(cid){const c=S.checks.find(x=>x.id===cid);if(!c)return;const s=S.sup.find(x=>x.id===c.sup);
+const L=[...document.querySelectorAll('.od[data-c="'+cid+'"]')].map(e=>({i:S.items.find(x=>x.id===e.dataset.k),n:num(e.value===""?null:e.value)||0})).filter(r=>r.i&&r.n>0).sort((a,b)=>a.i.name.localeCompare(b.i.name,"id"));
+if(!L.length)return alert("Belum ada orderan. Isi kolom Orderan dulu atau tekan Samakan dengan saran.");
+S.wa={cid,text:"*Orderan "+(s?s.name:"")+"*\n"+label(pd(c.date))+"\n\n"+L.map(r=>r.n+" "+r.i.unit+" "+r.i.name).join("\n")};render()}
+function sendWA(){window.open("https://wa.me/?text="+encodeURIComponent(S.wa.text),"_blank")}
+async function copyWA(){try{await navigator.clipboard.writeText(S.wa.text);alert("Pesan disalin")}catch(e){$("#wt").select();document.execCommand("copy")}}
 function editSup(id){S.edit=id;S.addOpen=false;render();scrollTo(0,0)}
 function cancelEdit(){S.edit=null;render()}
 function showAdd(){S.addOpen=!S.addOpen;S.edit=null;render();if(S.addOpen){const e=$("#sn");if(e)e.focus()}}
@@ -193,7 +215,7 @@ async function delU(id){if(confirm("Hapus pengguna ini dari aplikasi?"))await S.
 
 function sub(col,key){S.unsubs.push(S.db.collection(col).onSnapshot(q=>{S[key]=q.docs.map(d=>({id:d.id,...d.data()}));
 const a=document.activeElement,ed=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName);
-const skip=((S.edit||S.editI||S.addOpen)&&S.view==="bo")||ed&&((S.view==="check"&&a.tagName!=="SELECT")||(S.view==="bo"&&a.id)||S.view==="users");if(skip){if(S.view==="bo")refPl();return}render()},e=>{console.error(col,e)}))}
+const skip=((S.edit||S.editI||S.addOpen)&&S.view==="bo")||ed&&((S.view==="check"&&a.tagName!=="SELECT")||(S.view==="bo"&&a.id)||S.view==="users"||S.view==="hasil");if(skip){if(S.view==="bo")refPl();return}render()},e=>{console.error(col,e)}))}
 addEventListener("unhandledrejection",e=>{$("#app").innerHTML='<div class="card warn"><b>Gagal memuat.</b> '+esc((e.reason&&e.reason.message)||e.reason)+'<br>Pastikan HP online, lalu buka lewat alamat GitHub Pages di Chrome.</div>'});
 (async()=>{S.date=iso(new Date());CFG=FIREBASE_CONFIG;
 if(!/^https?:$/.test(location.protocol)){$("#app").innerHTML='<div class="card warn"><b>File tidak bisa dibuka langsung dari HP.</b> Buka lewat alamat GitHub Pages di Chrome, misalnya https://sumberrasakantor-droid.github.io/SR-Cek-Stok/</div>';return}
